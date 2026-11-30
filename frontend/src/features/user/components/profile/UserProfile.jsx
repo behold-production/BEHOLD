@@ -65,11 +65,7 @@ export default function UserProfile({ onOpenBooking }) {
   const handleSubmitFeedback = useCallback(async (session, rating, comment) => {
     const sessionId = session._id || session.id || session.bookingId;
     try {
-      await ApiService.post('/api/feedbacks', {
-        counsellorId: session.advisorId || session.counsellorId,
-        rating: parseInt(rating),
-        comment: comment.trim()
-      });
+      await ApiService.submitFeedback(sessionId, parseInt(rating, 10), comment.trim());
       setSubmittedFeedbackIds(prev => {
         const next = new Set(prev);
         next.add(sessionId);

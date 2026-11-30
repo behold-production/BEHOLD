@@ -14,6 +14,7 @@ export default function MobileAppointmentsScreen({
 }) {
   const [activeSubTab, setActiveSubTab] = useState('upcoming'); // upcoming, completed, cancelled
   const [ratingModalSession, setRatingModalSession] = useState(null);
+  const [detailModalSession, setDetailModalSession] = useState(null);
   const [ratingScore, setRatingScore] = useState(5);
   const [ratingComment, setRatingComment] = useState('');
 
@@ -180,16 +181,16 @@ export default function MobileAppointmentsScreen({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => onOpenBooking()}
-                              className="flex-1 rounded-xl bg-[#0E7490] py-2 text-xs font-bold text-white shadow-xs active:scale-95"
+                              onClick={() => setDetailModalSession(session)}
+                              className="flex-1 rounded-xl bg-[#0E7490] py-2 text-xs font-bold text-white shadow-xs active:scale-95 cursor-pointer"
                             >
                               View Details
                             </button>
                           )}
                           <button
                             type="button"
-                            onClick={() => handleCancelSession?.(session)}
-                            className="flex-1 rounded-xl border border-rose-200 bg-rose-50 py-2 text-xs font-bold text-rose-600 active:scale-95"
+                            onClick={() => handleCancelSession?.(session.id || session._id)}
+                            className="flex-1 rounded-xl border border-rose-200 bg-rose-50 py-2 text-xs font-bold text-rose-600 active:scale-95 cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -315,6 +316,72 @@ export default function MobileAppointmentsScreen({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Appointment Details Bottom Sheet Modal */}
+      {detailModalSession && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs p-4 animate-fade-in">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl animate-slide-up space-y-4">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0E7490]">Consultation Details</span>
+                <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
+                  {detailModalSession.counsellorName || detailModalSession.therapistName || 'Clinical Psychologist'}
+                </h3>
+              </div>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                {detailModalSession.status || 'Confirmed'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="rounded-xl bg-slate-50 p-3 border border-slate-100">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Date</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">
+                  {formatDateString(detailModalSession.date || detailModalSession.slotDate) || 'Scheduled'}
+                </span>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 border border-slate-100">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Time Slot</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">
+                  {detailModalSession.time || detailModalSession.slotTime || 'Scheduled'}
+                </span>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 border border-slate-100">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Session Mode</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">
+                  {detailModalSession.sessionType || detailModalSession.mode || 'Online Video'}
+                </span>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 border border-slate-100">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Booking ID</span>
+                <span className="font-bold text-slate-800 mt-0.5 block truncate">
+                  {detailModalSession.bookingId || detailModalSession.id || detailModalSession._id || '--'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              {downloadPDFReceiptForSession && (
+                <button
+                  type="button"
+                  onClick={() => downloadPDFReceiptForSession(detailModalSession)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Receipt PDF
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDetailModalSession(null)}
+                className="flex-1 rounded-xl bg-[#0E7490] py-2.5 text-xs font-bold text-white shadow-xs cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

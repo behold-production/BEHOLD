@@ -57,7 +57,7 @@ const NotFound = lazyWithRetry(() => import('../components/common/NotFound'));
 
 import { useAuth } from '../context/AuthContext';
 import ApiService from '../services/api';
-import { requestNotificationPermission, syncAndNotifyLocal } from '../services/notificationHelper';
+import { requestNotificationPermission, sendLocalNotification, syncAndNotifyLocal } from '../services/notificationHelper';
 import {
   trackPageView,
   captureUtmParameters,
@@ -607,6 +607,17 @@ export default function App() {
                   onOpenBooking={handleBookTherapist}
                   user={user}
                   displayName={user?.name || user?.profile?.name || (user ? 'Client' : 'Friend')}
+                  handleEnableNotifications={async () => {
+                    const result = await requestNotificationPermission();
+                    if (result === 'granted') {
+                      toast.success('Session reminders & notifications enabled!');
+                      sendLocalNotification('BEHOLD Alerts Active', 'You will receive reminders for your upcoming sessions.');
+                    } else if (result === 'denied') {
+                      toast.error('Notifications are blocked in your browser settings.');
+                    } else {
+                      toast('Browser notifications are not supported on this device.');
+                    }
+                  }}
                   onExternalTabChange={user ? (tabId) => {
                     const role = (user.role || '').toUpperCase();
                     if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') {

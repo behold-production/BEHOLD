@@ -377,18 +377,36 @@ export default function AdvisorProfile({ advisorId, onBack, onBook }) {
     }
     setSubmittingReview(true);
     try {
-      await ApiService.post('/api/feedbacks', {
-        counsellorId: advisor.id,
-        rating: newRating,
-        comment: `${newTitle ? newTitle + ': ' : ''}${newComment}`,
-        tags: [newTag]
-      });
+      let authorName = 'Verified Client';
+      try {
+        const storedUser = JSON.parse(localStorage.getItem('behold_auth_user') || 'null');
+        if (storedUser?.name) authorName = storedUser.name;
+      } catch {}
+      const formattedComment = `${newTitle ? newTitle + ': ' : ''}${newComment.trim()}`;
+      await ApiService.submitReview(
+        authorName,
+        `Client • ${advisor?.name || 'Specialist'}`,
+        newRating,
+        formattedComment
+      );
+      setRawFeedbacks((prev) => [
+        {
+          id: `local_${Date.now()}`,
+          _id: `local_${Date.now()}`,
+          author: authorName,
+          rating: newRating,
+          comment: formattedComment,
+          tag: newTag,
+          createdAt: new Date().toISOString()
+        },
+        ...prev
+      ]);
       toast.success("Review submitted successfully! Thank you.");
       setShowReviewModal(false);
       setNewComment('');
       setNewTitle('');
     } catch (err) {
-      toast.error(err?.message || "Failed to submit review. Please sign in and try again.");
+      toast.error(err?.message || "Failed to submit review. Please try again.");
     } finally {
       setSubmittingReview(false);
     }

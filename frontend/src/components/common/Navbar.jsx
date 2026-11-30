@@ -169,26 +169,6 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
 
   return (
     <>
-      {/* Top Text-Only Announcement Bar - Only shows when Admin enables & assigns details */}
-      {siteSettings?.showBanner && siteSettings?.bannerNotice && location.pathname !== '/profile' && (
-        <div className="bg-[#0e1111] text-[#d5cdbb] text-xs py-2 px-4 border-b border-[#050707] font-medium flex items-center justify-center gap-3 relative z-50">
-          <span className="inline-block text-[#a5deea] bg-[#123039] px-2.5 py-0.5 rounded-md text-[11px] font-semibold border border-[#3c4747]">
-            {siteSettings.bannerNotice}
-          </span>
-          {siteSettings?.contactPhone && (
-            <>
-              <span className="hidden sm:inline text-[#bdb6a6]">&middot;</span>
-              <a
-                href={`tel:${siteSettings.contactPhone}`}
-                className="text-white hover:underline font-semibold transition-colors"
-              >
-                Helpline: {siteSettings.contactPhone}
-              </a>
-            </>
-          )}
-        </div>
-      )}
-
       {/* Classic Clean Fixed Header - Luxury Editorial Aesthetic */}
       {(() => {
         const isHomeTop = location.pathname === '/' && !isScrolled;

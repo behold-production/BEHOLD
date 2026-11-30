@@ -62,7 +62,7 @@ export default function ActivitySheetView() {
     
     setAuthLoading(true);
     try {
-      const res = await ApiService.requestLoginOTP(phone);
+      const res = await ApiService.sendOtp(phone);
       if (res.success) {
         toast.success('OTP sent to your WhatsApp');
         setStep('otp');
@@ -82,7 +82,7 @@ export default function ActivitySheetView() {
     
     setAuthLoading(true);
     try {
-      const res = await ApiService.verifyLoginOTP(phone, otp);
+      const res = await ApiService.verifyOtp(phone, otp, true, 'user');
       if (res.success && res.data && res.data.accessToken) {
         toast.success('Verified successfully');
         // Token is already stored by ApiService
