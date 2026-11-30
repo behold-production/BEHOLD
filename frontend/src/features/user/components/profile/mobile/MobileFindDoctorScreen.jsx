@@ -33,16 +33,8 @@ const inferSpecialties = (c) => {
     : (c.tags ? (Array.isArray(c.tags) ? c.tags : [c.tags]) : (c.focus || c.areasOfExpertise || []));
   const list = raw.filter((s) => typeof s === 'string' && s.trim());
 
-  const clinicalCompetencies = [
-    'Individual CBT',
-    'Anxiety & Stress',
-    'Couples Counseling',
-    'Child Care',
-    'Emotional Healing'
-  ];
-
   if (list.length > 0) {
-    return Array.from(new Set([...list, ...clinicalCompetencies]));
+    return Array.from(new Set(list));
   }
 
   const text = `${c.bio || ''} ${c.about || ''} ${c.title || ''} ${c.designation || ''} ${c.role || ''}`.toLowerCase();
@@ -53,7 +45,7 @@ const inferSpecialties = (c) => {
   if (/trauma|healing|ptsd|grief|loss|coping/i.test(text)) inferred.push('Emotional Healing');
   if (/cbt|adult|personal|cognitive/i.test(text)) inferred.push('Individual CBT');
 
-  return Array.from(new Set([...inferred, ...clinicalCompetencies]));
+  return inferred.length > 0 ? Array.from(new Set(inferred)) : ['Individual CBT', 'Anxiety & Stress'];
 };
 
 /**
@@ -127,8 +119,17 @@ export default function MobileFindDoctorScreen({
         setSelectedLocation(e.detail);
       }
     };
+    const handleFavoritesSync = (e) => {
+      if (Array.isArray(e.detail)) {
+        setFavorites(e.detail);
+      }
+    };
     window.addEventListener('behold_location_changed', handleLocationSync);
-    return () => window.removeEventListener('behold_location_changed', handleLocationSync);
+    window.addEventListener('behold_favorites_changed', handleFavoritesSync);
+    return () => {
+      window.removeEventListener('behold_location_changed', handleLocationSync);
+      window.removeEventListener('behold_favorites_changed', handleFavoritesSync);
+    };
   }, []);
 
   const handleSelectLocation = (loc) => {
@@ -174,8 +175,13 @@ export default function MobileFindDoctorScreen({
 
   const toggleFavorite = (id) => {
     setFavorites((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try { localStorage.setItem('behold_fav_therapists', JSON.stringify(next)); } catch {}
+      const isFav = prev.includes(id);
+      const next = isFav ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem('behold_fav_therapists', JSON.stringify(next));
+        localStorage.setItem(`behold_bookmarked_${id}`, String(!isFav));
+        window.dispatchEvent(new CustomEvent('behold_favorites_changed', { detail: next }));
+      } catch {}
       return next;
     });
   };
@@ -208,7 +214,7 @@ export default function MobileFindDoctorScreen({
       return matchesSpec && matchesQuery;
     });
 
-    if (searchQuery.trim() && matched.length === 0) return [];
+    if ((selectedSpecialty !== 'All' || searchQuery.trim()) && matched.length === 0) return [];
     const baseList = matched.length > 0 ? matched : therapists;
 
     if (!isOnlineOnly) {

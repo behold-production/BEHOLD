@@ -83,6 +83,8 @@ function formatAdvisorDetails(psy) {
     about: bioText,
     type: 'counselling',
     modes: filteredModes,
+    city: psy.city || psy.locationName || '',
+    locationName: psy.locationName || psy.city || '',
     availability: psy.availability,
     bookedSlots: psy.bookedSlots || []
   };
@@ -117,12 +119,27 @@ export default function AdvisorProfile({ advisorId, onBack, onBook }) {
   const [isBookmarked, setIsBookmarked] = useState(() => {
     try {
       const favs = JSON.parse(localStorage.getItem('behold_fav_therapists') || '[]');
-      if (favs.includes(advisorId)) return true;
+      if (favs.some((id) => String(id) === String(advisorId))) return true;
       return localStorage.getItem(`behold_bookmarked_${advisorId}`) === 'true';
     } catch {
       return false;
     }
   });
+
+  useEffect(() => {
+    const syncBookmark = () => {
+      try {
+        const favs = JSON.parse(localStorage.getItem('behold_fav_therapists') || '[]');
+        const inFavs = Array.isArray(favs) && favs.some((id) => String(id) === String(advisorId));
+        setIsBookmarked(inFavs || localStorage.getItem(`behold_bookmarked_${advisorId}`) === 'true');
+      } catch {
+        setIsBookmarked(false);
+      }
+    };
+    syncBookmark();
+    window.addEventListener('behold_favorites_changed', syncBookmark);
+    return () => window.removeEventListener('behold_favorites_changed', syncBookmark);
+  }, [advisorId]);
 
   // Filter & Search State for Reviews
   const [selectedFilter, setSelectedFilter] = useState('All');
@@ -163,9 +180,9 @@ export default function AdvisorProfile({ advisorId, onBack, onBook }) {
       const favs = JSON.parse(localStorage.getItem('behold_fav_therapists') || '[]');
       let updatedFavs;
       if (next) {
-        updatedFavs = Array.from(new Set([...favs, advisorId]));
+        updatedFavs = Array.from(new Set([...favs.map(String), String(advisorId)]));
       } else {
-        updatedFavs = favs.filter(id => id !== advisorId);
+        updatedFavs = favs.filter(id => String(id) !== String(advisorId));
       }
       localStorage.setItem('behold_fav_therapists', JSON.stringify(updatedFavs));
       window.dispatchEvent(new CustomEvent('behold_favorites_changed', { detail: updatedFavs }));
@@ -370,11 +387,8 @@ export default function AdvisorProfile({ advisorId, onBack, onBook }) {
       setShowReviewModal(false);
       setNewComment('');
       setNewTitle('');
-    } catch {
-      toast.success("Review submitted! Thank you for your feedback.");
-      setShowReviewModal(false);
-      setNewComment('');
-      setNewTitle('');
+    } catch (err) {
+      toast.error(err?.message || "Failed to submit review. Please sign in and try again.");
     } finally {
       setSubmittingReview(false);
     }

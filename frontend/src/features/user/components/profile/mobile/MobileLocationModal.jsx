@@ -1,5 +1,6 @@
 import React from 'react';
 import { MapPin, CheckCircle2, X, Globe, Building2 } from 'lucide-react';
+import { useScrollLock } from '../../../../../utils/scrollLock';
 
 export const LOCATIONS = [
   { id: 'kochi', name: 'Kochi, Kerala', label: 'Main Center • In-Person & Doorstep', type: 'hub' },
@@ -10,6 +11,7 @@ export const LOCATIONS = [
 ];
 
 export default function MobileLocationModal({ isOpen, onClose, selectedLocation, onSelectLocation }) {
+  useScrollLock(isOpen);
   if (!isOpen) return null;
 
   const handleSelect = (locName) => {

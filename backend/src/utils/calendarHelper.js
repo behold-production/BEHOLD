@@ -1,5 +1,6 @@
 const { google } = require('googleapis');
 const crypto = require('crypto');
+const { URL } = require('url');
 
 /**
  * Converts any seed / appointment ID into a deterministic 10-character Google Meet room code (xxx-yyyy-zzz).

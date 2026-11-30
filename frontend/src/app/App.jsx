@@ -526,7 +526,7 @@ export default function App() {
       <CompleteProfileModal 
         isOpen={Boolean(
           user &&
-          (user.role === 'user' || user.role === 'Customer' || !user.role) &&
+          ['USER', 'CUSTOMER', 'STUDENT'].includes((user.role || 'USER').toUpperCase()) &&
           (
             !user.isProfileCompleted ||
             !user.name ||
@@ -607,6 +607,16 @@ export default function App() {
                   onOpenBooking={handleBookTherapist}
                   user={user}
                   displayName={user?.name || user?.profile?.name || (user ? 'Client' : 'Friend')}
+                  onExternalTabChange={user ? (tabId) => {
+                    const role = (user.role || '').toUpperCase();
+                    if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') {
+                      if (tabId === 3) { navigate('/admin'); return; }
+                    } else if (role === 'PSYCHOLOGIST' || role === 'COUNSELLOR') {
+                      if (tabId === 3) { navigate('/counsellor'); return; }
+                    }
+                    const tabMap = { 1: 'appointments', 2: 'records', 3: 'profile' };
+                    if (tabMap[tabId]) navigate(`/profile?tab=${tabMap[tabId]}`);
+                  } : undefined}
                 />
               </div>
 
@@ -778,7 +788,14 @@ export default function App() {
 
       {/* Footer — desktop footer; on mobile app screens, bottom app navbar is used */}
       {!hideNavbarAndFooter && (
-        <div className={location.pathname === '/' || location.pathname === '/profile' ? 'hidden md:block' : ''}>
+        <div className={
+          location.pathname === '/' ||
+          location.pathname === '/profile' ||
+          location.pathname.startsWith('/advisor/') ||
+          location.pathname.startsWith('/counsellor/')
+            ? 'hidden md:block'
+            : ''
+        }>
           <Footer
             navigateToSection={navigateToSection}
             siteName={siteSettings.siteName}
@@ -859,7 +876,8 @@ export default function App() {
           }
         }
         const isAdvisorPage = location.pathname.startsWith('/advisor/') || location.pathname.startsWith('/counsellor/');
-        const bottomOffset = isAdvisorPage ? 'bottom-22 sm:bottom-24' : 'bottom-[5rem] md:bottom-6';
+        const isMobileNativePage = isAdvisorPage || location.pathname === '/' || location.pathname === '/profile';
+        const bottomOffset = isMobileNativePage ? 'bottom-24 md:bottom-6' : 'bottom-6';
         return (
           <a
             href={href}

@@ -229,10 +229,10 @@ const UserController = {
       const globalDoorstep = settings.enableDoorstep !== false;
 
       // Use MongoDB aggregation to compute per-counsellor reviewCount and rating
-      const feedbackStats = await Feedback.aggregate([
+      const feedbackStats = (await Feedback.aggregate([
         { $match: { isModerated: false, counsellorId: { $exists: true, $ne: null } } },
         { $group: { _id: "$counsellorId", count: { $sum: 1 }, total: { $sum: { $toDouble: "$rating" } } } }
-      ]);
+      ])) || [];
 
       // Build a map: counsellorId -> { count, totalRating }
       const feedbackMap = {};
@@ -260,6 +260,8 @@ const UserController = {
 
         return {
           ...data,
+          rating: computedRating,
+          reviewCount: computedReviewCount > 0 ? computedReviewCount : (data.reviewCount || 0),
           modes: allowedModes,
           bookedSlots: booked,
         };

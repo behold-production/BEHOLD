@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -23,6 +23,11 @@ export default function MobileDoctorProfile({
   const [isBioExpanded, setIsBioExpanded] = useState(false);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
   const [selectedSlot, setSelectedSlot] = useState('');
+
+  useEffect(() => {
+    setSelectedDayIndex(0);
+    setSelectedSlot('');
+  }, [advisor?.id]);
 
   const handleBackClick = () => {
     if (typeof onBack === 'function') {
@@ -72,7 +77,7 @@ export default function MobileDoctorProfile({
   const activeDay = availabilityDays[selectedDayIndex] || availabilityDays[0];
 
   const availableSlotsForDay = useMemo(() => {
-    if (!activeDay) return [];
+    if (!activeDay || !activeDay.available) return [];
     const raw = activeDay.rawSlots;
     const baseSlots = Array.isArray(raw) && raw.length > 0
       ? getSessionStartTimes(raw, 60, 30)
@@ -262,7 +267,9 @@ export default function MobileDoctorProfile({
                   className={`flex flex-col items-center rounded-xl px-3 py-2 text-xs font-bold transition-all shrink-0 cursor-pointer ${
                     isSelected
                       ? 'bg-[#0E7490] text-white shadow-xs'
-                      : 'bg-slate-50 text-slate-600 border border-slate-200/60 hover:bg-slate-100'
+                      : !item.available
+                        ? 'bg-slate-50 text-slate-400 border border-slate-200/40 opacity-60'
+                        : 'bg-slate-50 text-slate-600 border border-slate-200/60 hover:bg-slate-100'
                   }`}
                 >
                   <span className="text-[10px] font-medium">{item.day}</span>
@@ -348,7 +355,7 @@ export default function MobileDoctorProfile({
 
       {/* Fixed Bottom Booking Bar (Portal attached to body to prevent any scroll jitter) */}
       {typeof document !== 'undefined' && createPortal(
-        <aside className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200/80 px-5 py-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+        <aside className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200/80 px-5 py-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
           <div className="flex items-center justify-between gap-4">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">

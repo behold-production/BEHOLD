@@ -4,6 +4,7 @@ import {
   PhoneCall, LogOut, ChevronRight, CheckCircle2 
 } from 'lucide-react';
 import { useAuth } from '../../../../../context/AuthContext';
+import LogoutConfirmModal from '../../../../../components/common/LogoutConfirmModal';
 import MobileEditProfileModal from './MobileEditProfileModal';
 
 export default function MobileProfileScreen({
@@ -20,13 +21,12 @@ export default function MobileProfileScreen({
   const { user, logout } = useAuth();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [showHelplineModal, setShowHelplineModal] = useState(false);
+  const [isLogoutOpen, setIsLogoutOpen] = useState(false);
 
   const initial = (formData.name || profile.name || user?.name || 'U').charAt(0).toUpperCase();
 
   const handleLogout = () => {
-    if (window.confirm('Are you sure you want to log out of your BEHOLD account?')) {
-      logout();
-    }
+    setIsLogoutOpen(true);
   };
 
   if (!user) {
@@ -117,17 +117,17 @@ export default function MobileProfileScreen({
       <div className="mt-2 grid grid-cols-3 gap-2.5">
         <div className="rounded-2xl border border-slate-200/90 bg-white p-3 text-center shadow-2xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">HEIGHT</span>
-          <span className="text-base font-extrabold text-slate-800 block mt-0.5">{formData.height || 172}</span>
+          <span className="text-base font-extrabold text-slate-800 block mt-0.5">{formData.height || '--'}</span>
           <span className="text-[10px] font-semibold text-slate-400">CM</span>
         </div>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-3 text-center shadow-2xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">WEIGHT</span>
-          <span className="text-base font-extrabold text-slate-800 block mt-0.5">{formData.weight || 68}</span>
+          <span className="text-base font-extrabold text-slate-800 block mt-0.5">{formData.weight || '--'}</span>
           <span className="text-[10px] font-semibold text-slate-400">KG</span>
         </div>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-3 text-center shadow-2xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">BLOOD</span>
-          <span className="text-base font-extrabold text-[#0E7490] block mt-0.5">{formData.bloodGroup || 'O+'}</span>
+          <span className="text-base font-extrabold text-[#0E7490] block mt-0.5">{formData.bloodGroup || '--'}</span>
           <span className="text-[10px] font-semibold text-slate-400">TYPE</span>
         </div>
       </div>
@@ -283,6 +283,14 @@ export default function MobileProfileScreen({
           </div>
         </div>
       )}
+      <LogoutConfirmModal
+        isOpen={isLogoutOpen}
+        onClose={() => setIsLogoutOpen(false)}
+        onConfirm={() => {
+          setIsLogoutOpen(false);
+          logout();
+        }}
+      />
     </div>
   );
 }

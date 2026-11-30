@@ -28,8 +28,9 @@ export default function UserProfile({ onOpenBooking }) {
   const currentSection = useMemo(() => {
     const rawTab = (searchParams.get('tab') || 'overview').toLowerCase();
     if (rawTab === 'sessions' || rawTab === 'appointments' || rawTab === 'bookings') return 'booked';
+    if (rawTab === 'records') return 'records';
     if (rawTab === 'profile' || rawTab === 'settings' || rawTab === 'account') return 'details';
-    if (['overview', 'details', 'booked'].includes(rawTab)) return rawTab;
+    if (['overview', 'details', 'booked', 'records'].includes(rawTab)) return rawTab;
     return 'overview';
   }, [searchParams]);
 
@@ -172,7 +173,7 @@ export default function UserProfile({ onOpenBooking }) {
           <>
             {/* Native Mobile App Experience (Matching CarePro PatientShell) */}
             <MobilePatientShell
-              initialTab={currentSection === 'booked' ? 1 : currentSection === 'details' ? 3 : 0}
+              initialTab={currentSection === 'booked' ? 1 : currentSection === 'records' ? 2 : currentSection === 'details' ? 3 : 0}
               profile={profile}
               user={user}
               formData={formData}

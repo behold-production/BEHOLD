@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, User, Mail, Phone } from 'lucide-react';
+import { useScrollLock } from '../../../../../utils/scrollLock';
 
 export default function MobileEditProfileModal({
   isOpen,
@@ -9,12 +10,13 @@ export default function MobileEditProfileModal({
   handleSave,
   isSaving = false,
 }) {
+  useScrollLock(isOpen);
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs md:hidden animate-fade-in">
       <div
-        className="w-full max-h-[90vh] overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl animate-slide-up border-t border-slate-200"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl animate-slide-up border-t border-slate-200"
         style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -34,7 +36,9 @@ export default function MobileEditProfileModal({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            await handleSave();
+            if (typeof handleSave === 'function') {
+              await handleSave();
+            }
             onClose();
           }}
           className="mt-4 space-y-3.5"
@@ -162,10 +166,11 @@ export default function MobileEditProfileModal({
               </label>
               <select
                 name="bloodGroup"
-                value={formData.bloodGroup || 'O+'}
+                value={formData.bloodGroup || ''}
                 onChange={handleChange}
                 className="w-full rounded-xl border border-slate-200 px-2 py-2 text-xs text-slate-800 focus:border-[#0E7490] focus:outline-hidden"
               >
+                <option value="">Select</option>
                 {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => (
                   <option key={bg} value={bg}>{bg}</option>
                 ))}

@@ -33,6 +33,7 @@ export default function MobilePatientShell({
   handleProfilePicUpload,
   permissionState,
   handleEnableNotifications,
+  onExternalTabChange,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [findDoctorSpecialty, setFindDoctorSpecialty] = useState(null);
@@ -43,6 +44,10 @@ export default function MobilePatientShell({
   }, [initialTab]);
 
   const handleTabChange = (tabId) => {
+    if (typeof onExternalTabChange === 'function' && tabId > 0) {
+      onExternalTabChange(tabId);
+      return;
+    }
     setFindDoctorSpecialty(null);
     setActiveTab(tabId);
   };

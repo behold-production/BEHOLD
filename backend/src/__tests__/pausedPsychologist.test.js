@@ -30,6 +30,7 @@ describe('Paused / Inactive Psychologist Filtering & Booking Protection', () => 
       });
 
       Feedback.find = jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
+      Feedback.aggregate = jest.fn().mockResolvedValue([]);
 
       const req = { query: {} };
       const res = {
