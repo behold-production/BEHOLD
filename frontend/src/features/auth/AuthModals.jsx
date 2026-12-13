@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Phone, Loader2, KeyRound, RefreshCw, ArrowLeft, User, Mail, CheckCircle2 } from 'lucide-react';
+import { X, Phone, Loader2, KeyRound, RefreshCw, ArrowLeft, User, Mail, CheckCircle2, Lock, AlertCircle } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import ApiService from '../../services/api';
@@ -12,14 +12,18 @@ import { trackCompleteRegistration, setMetaUserData } from '../../utils/metaPixe
 const OTP_RESEND_SECONDS = 60;
 
 export default function AuthModals({ isOpen, onClose }) {
-  const { updateUser } = useAuth();
+  const { updateUser, login } = useAuth() || {};
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [authMode, setAuthMode] = useState('whatsapp'); // 'whatsapp' | 'email'
   const [authStep, setAuthStep] = useState('phone'); // 'phone' | 'otp' | 'details'
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [rejectionReason, setRejectionReason] = useState(null);
+
+  // Email Login State (fallback when WhatsApp is unavailable or user prefers password)
+  const [emailLoginForm, setEmailLoginForm] = useState({ email: '', password: '' });
 
   // Phone & OTP State
   const [otpPhone, setOtpPhone] = useState('');
@@ -155,6 +159,42 @@ export default function AuthModals({ isOpen, onClose }) {
       } else {
         navigate('/');
       }
+    }
+  };
+
+  // Handle Email + Password Sign-In
+  const handleEmailLoginSubmit = async (e) => {
+    e.preventDefault();
+    setFieldErrors({});
+    const cleanEmail = (emailLoginForm.email || '').trim().toLowerCase();
+    const password = emailLoginForm.password || '';
+    if (!cleanEmail || !validateEmail(cleanEmail)) {
+      setFieldErrors({ emailLogin: 'Please enter a valid email address.' });
+      return;
+    }
+    if (!password) {
+      setFieldErrors({ emailLogin: 'Please enter your password.' });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = typeof login === 'function'
+        ? await login(cleanEmail, password, 'user')
+        : await ApiService.login(cleanEmail, password, 'user');
+
+      if (res?.success && res?.data?.user) {
+        showToast(`Welcome back, ${res.data.user.name || 'Friend'}!`, 'success');
+        finishAuthAndNavigate(res.data.user);
+      } else {
+        throw new Error(res?.message || 'Invalid email or password.');
+      }
+    } catch (err) {
+      const msg = err?.message || 'Unable to sign in with email right now.';
+      setFieldErrors({ emailLogin: msg });
+      showToast(msg);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -365,7 +405,7 @@ export default function AuthModals({ isOpen, onClose }) {
     <>
       <div className="bh-auth-backdrop fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm animate-backdrop-in" onClick={authStep === 'details' ? undefined : onClose} aria-hidden="true" />
       <div className="bh-auth-overlay fixed inset-0 z-[115] flex items-center justify-center p-4 sm:p-6 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" onClick={authStep === 'details' ? undefined : onClose}>
-        <div className="bh-auth-dialog relative w-full max-w-md bg-[#fbf8f1] rounded-md shadow-2xl max-h-full overflow-y-auto animate-modal-in border border-[#e6dfd0] m-auto flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="bh-auth-dialog relative w-full max-w-md bg-[#fbf8f1] rounded-2xl shadow-2xl max-h-full overflow-y-auto animate-modal-in border border-[#e6dfd0] m-auto flex flex-col" onClick={(e) => e.stopPropagation()}>
 
           {/* Header */}
           <div className="flex justify-between items-start gap-4 p-6 sm:p-7 border-b border-[#e6dfd0]">
@@ -398,6 +438,8 @@ export default function AuthModals({ isOpen, onClose }) {
                     ? 'Please provide your name and email to finish setting up your account.'
                     : authStep === 'otp'
                     ? `Code sent to WhatsApp +91 ${parseIndianPhone(otpPhone).phone10 || otpPhone}`
+                    : authMode === 'email'
+                    ? 'Sign in using your registered email and password.'
                     : 'Enter your WhatsApp number to sign in securely.'}
                 </p>
               </div>
@@ -518,12 +560,90 @@ export default function AuthModals({ isOpen, onClose }) {
               </div>
             </form>
           ) : (
-            /* Step 1 & 2: Phone Input & OTP Verification */
-            <form onSubmit={handleOtpSubmit} className="p-6 space-y-4">
+            /* Step 1 & 2: Phone Input & OTP Verification (or Email Sign-In Fallback) */
+            <div className="p-6 space-y-4">
+              {authStep === 'phone' && (
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#f1ebdd] rounded-xl border border-[#e6dfd0]">
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('whatsapp'); setFieldErrors({}); }}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer border-none ${
+                      authMode === 'whatsapp'
+                        ? 'bg-white text-[#0e7490] shadow-xs'
+                        : 'bg-transparent text-[#55605f] hover:text-[#0e1111]'
+                    }`}
+                  >
+                    WhatsApp OTP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('email'); setFieldErrors({}); }}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer border-none ${
+                      authMode === 'email'
+                        ? 'bg-white text-[#0e7490] shadow-xs'
+                        : 'bg-transparent text-[#55605f] hover:text-[#0e1111]'
+                    }`}
+                  >
+                    Email &amp; Password
+                  </button>
+                </div>
+              )}
+
+              {authStep === 'phone' && authMode === 'email' ? (
+                <form onSubmit={handleEmailLoginSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[#55605f] block">Email Address</label>
+                    <div className="relative flex items-center">
+                      <Mail className="absolute left-3.5 w-4 h-4 text-[#7c8785]" />
+                      <input
+                        type="email"
+                        value={emailLoginForm.email}
+                        onChange={(e) => {
+                          setEmailLoginForm((prev) => ({ ...prev, email: e.target.value }));
+                          if (fieldErrors.emailLogin) setFieldErrors({});
+                        }}
+                        placeholder="you@example.com"
+                        autoFocus
+                        className="w-full pl-10 pr-4 py-3 bg-white border border-[#e6dfd0] rounded-xl text-sm text-[#0e1111] focus:border-[#0e7490] focus:ring-4 focus:ring-[#0e7490]/10 outline-none transition-all font-medium"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[#55605f] block">Password</label>
+                    <div className="relative flex items-center">
+                      <Lock className="absolute left-3.5 w-4 h-4 text-[#7c8785]" />
+                      <input
+                        type="password"
+                        value={emailLoginForm.password}
+                        onChange={(e) => {
+                          setEmailLoginForm((prev) => ({ ...prev, password: e.target.value }));
+                          if (fieldErrors.emailLogin) setFieldErrors({});
+                        }}
+                        placeholder="Enter your password"
+                        className="w-full pl-10 pr-4 py-3 bg-white border border-[#e6dfd0] rounded-xl text-sm text-[#0e1111] focus:border-[#0e7490] focus:ring-4 focus:ring-[#0e7490]/10 outline-none transition-all font-medium"
+                      />
+                    </div>
+                  </div>
+                  {fieldErrors.emailLogin && (
+                    <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2.5 text-xs text-rose-700 font-medium">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{fieldErrors.emailLogin}</span>
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0e7490] hover:bg-[#0b5c73] px-4 py-2.5 text-[13px] font-semibold text-white transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer border-none shadow-md"
+                  >
+                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Sign In with Email</span>}
+                  </button>
+                </form>
+              ) : (
+              <form onSubmit={handleOtpSubmit} className="space-y-4">
 
               {/* Phone input */}
               {authStep === 'phone' && (
-                <div className="space-y-1.5">
+                <div className="space-y-2.5">
                   <label className="text-xs font-semibold text-[#55605f] block">WhatsApp Phone Number</label>
                   <div className="relative flex items-center">
                     <Phone className="absolute left-4 w-4 h-4 text-[#7c8785]" />
@@ -533,6 +653,7 @@ export default function AuthModals({ isOpen, onClose }) {
                       value={otpPhone}
                       onChange={(e) => {
                         const raw = e.target.value.replace(/\D/g, '');
+                        if (fieldErrors.otpPhone) setFieldErrors((prev) => ({ ...prev, otpPhone: null }));
                         if (raw.length > 10 && raw.startsWith('91')) {
                           setOtpPhone(raw.slice(2, 12));
                         } else if (raw.length > 10 && raw.startsWith('0')) {
@@ -544,9 +665,24 @@ export default function AuthModals({ isOpen, onClose }) {
                       placeholder="10-digit number"
                       maxLength={10}
                       autoFocus
-                      className="w-full pl-18 pr-4 py-3 bg-white border border-[#e6dfd0] rounded-md text-sm text-[#0e1111] focus:border-[#0e7490] focus:ring-4 focus:ring-[#0e7490]/10 outline-none transition-all font-medium"
+                      className="w-full pl-18 pr-4 py-3 bg-white border border-[#e6dfd0] rounded-xl text-sm text-[#0e1111] focus:border-[#0e7490] focus:ring-4 focus:ring-[#0e7490]/10 outline-none transition-all font-medium"
                     />
                   </div>
+                  {fieldErrors.otpPhone && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 space-y-2">
+                      <div className="flex items-start gap-2 text-xs text-amber-900 font-medium">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                        <span>{fieldErrors.otpPhone}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => { setAuthMode('email'); setFieldErrors({}); }}
+                        className="text-xs font-bold text-[#0e7490] hover:underline bg-transparent border-none p-0 cursor-pointer"
+                      >
+                        Use Email &amp; Password instead →
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -610,7 +746,7 @@ export default function AuthModals({ isOpen, onClose }) {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-md bg-[#0e1111] px-4 py-2.5 text-[13px] font-semibold text-white transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer border-none shadow-md hover:bg-[#0e7490]"
+                  className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0e7490] px-4 py-2.5 text-[13px] font-semibold text-white transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer border-none shadow-md hover:bg-[#0b5c73]"
                 >
                   {isLoading ? (
                     <>
@@ -640,7 +776,9 @@ export default function AuthModals({ isOpen, onClose }) {
                   </button>
                 </div>
               )}
-            </form>
+              </form>
+              )}
+            </div>
           )}
 
         </div>

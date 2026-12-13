@@ -23,6 +23,7 @@ class WhatsAppService {
     this._warmedContacts = new Map(); // canonical phone -> last on-whatsapp check
     this._sendQueue = Promise.resolve();
     this._lastSendTime = 0;
+    this._sessionHealthCache = { status: null, checkedAt: 0 };
     this._init();
   }
 
@@ -132,6 +133,39 @@ class WhatsAppService {
   }
 
   /**
+   * Check live WASender session status with a short 30s cache so OTP requests
+   * can fail fast when the WhatsApp session is logged_out or disconnected.
+   */
+  async checkSessionHealth({ force = false } = {}) {
+    this._init();
+    if (!this.isWaSenderConfigured) {
+      return { status: 'not_configured', connected: false, checkedAt: Date.now() };
+    }
+    const now = Date.now();
+    if (!force && this._sessionHealthCache.status && (now - this._sessionHealthCache.checkedAt) < 30000) {
+      return {
+        status: this._sessionHealthCache.status,
+        connected: this._sessionHealthCache.status === 'connected',
+        checkedAt: this._sessionHealthCache.checkedAt,
+        cached: true
+      };
+    }
+
+    try {
+      const res = await axios.get('https://wasenderapi.com/api/status', {
+        headers: { Authorization: `Bearer ${this.waSenderToken}` },
+        timeout: 3000
+      });
+      const status = String(res.data?.status || res.data?.data?.status || 'unknown').toLowerCase();
+      this._sessionHealthCache = { status, checkedAt: now };
+      return { status, connected: status === 'connected', checkedAt: now };
+    } catch (err) {
+      const status = err.response?.status === 401 || err.response?.status === 403 ? 'unauthorized' : 'unknown';
+      return { status, connected: false, checkedAt: now, error: err.message };
+    }
+  }
+
+  /**
    * Low-level send via WASender API with automatic rate-limit handling & retries.
    *
    * `deadlineMs` is an absolute timestamp: retries only happen while there is
@@ -146,6 +180,18 @@ class WhatsAppService {
 
     if (Date.now() > deadlineMs) {
       return { success: false, provider: 'WASender', error: 'Send deadline exceeded before dispatch' };
+    }
+
+    // Fail fast if WaSender session is known logged_out / disconnected
+    const health = await this.checkSessionHealth();
+    if (health.status === 'logged_out' || health.status === 'disconnected' || health.status === 'unauthorized') {
+      console.error(`[WhatsApp] ❌ Skipping send — WaSender session status is "${health.status}". Reconnect at wasenderapi.com.`);
+      return {
+        success: false,
+        sessionDisconnected: true,
+        provider: 'WASender',
+        error: { message: `WhatsApp session is ${health.status}` }
+      };
     }
 
     const cleanedPhoneWithoutPlus = formattedPhoneWithPlus.replace(/^\+/, '');
@@ -759,11 +805,17 @@ class WhatsAppService {
    */
   async getAccountStatus() {
     this._init();
+    const health = await this.checkSessionHealth({ force: true });
     return {
       success: true,
       providerConfig: {
         activeProvider: 'wasender',
-        wasender: { isConfigured: this.isWaSenderConfigured }
+        wasender: {
+          isConfigured: this.isWaSenderConfigured,
+          liveStatus: health.status,
+          connected: health.connected,
+          checkedAt: health.checkedAt
+        }
       }
     };
   }

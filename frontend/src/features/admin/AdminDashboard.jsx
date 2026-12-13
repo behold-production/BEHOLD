@@ -1335,6 +1335,20 @@ const _handleAdminDetectLocation = () => {
    }
   }, [user]);
 
+  const [whatsappStatus, setWhatsappStatus] = useState(null);
+  const [dismissWaBanner, setDismissWaBanner] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    let mounted = true;
+    ApiService.getWhatsAppStatus().then((res) => {
+      if (mounted && res?.success && res?.data) {
+        setWhatsappStatus(res.data);
+      }
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, [user]);
+
   const reloadDataRef = React.useRef(null);
   reloadDataRef.current = reloadData;
 
@@ -3333,6 +3347,34 @@ const _handleAdminDetectLocation = () => {
  <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden bg-zinc-955 z-10 lg:z-auto">
  <main className="flex-1 p-4 sm:p-5 md:p-8 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-800 hover:scrollbar-thumb-zinc-700 pb-24">
  <div className="max-w-7xl mx-auto space-y-6">
+ {whatsappStatus && !whatsappStatus.connected && !dismissWaBanner && (
+   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+     <div className="flex items-start sm:items-center gap-2.5">
+       <span className="inline-block w-2 h-2 rounded-full bg-amber-400 shrink-0 mt-1 sm:mt-0" />
+       <span>
+         <strong>WhatsApp Session Disconnected ({whatsappStatus.liveStatus || 'offline'}):</strong>{' '}
+         OTP &amp; automated WhatsApp alerts will fail until the WaSender session QR is re-scanned.
+       </span>
+     </div>
+     <div className="flex items-center gap-2 shrink-0">
+       <a
+         href="https://www.wasenderapi.com"
+         target="_blank"
+         rel="noreferrer"
+         className="rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-zinc-950 hover:bg-amber-300 transition no-underline"
+       >
+         Reconnect WaSender
+       </a>
+       <button
+         type="button"
+         onClick={() => setDismissWaBanner(true)}
+         className="rounded-lg px-2 py-1 text-amber-300 hover:bg-amber-500/20 bg-transparent border-none cursor-pointer"
+       >
+         Dismiss
+       </button>
+     </div>
+   </div>
+ )}
  {currentSection === 'overview' && isSuperAdmin && <OverviewTab {...tabProps} />}
  {currentSection === 'users' && hasUserPermission && <StudentManagementTab {...tabProps} />}
  {currentSection === 'psychologists' && hasPsyPermission && <PsychologistManagementTab {...tabProps} />}

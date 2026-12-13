@@ -2564,6 +2564,19 @@ If you have questions or would like to reapply with updated information, please 
     }
   },
 
+  async getWhatsAppStatus(req, res, next) {
+    try {
+      const WhatsAppService = require('../services/whatsappService');
+      const status = await WhatsAppService.getAccountStatus();
+      res.status(200).json({
+        success: true,
+        data: status.providerConfig.wasender
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   async testWhatsApp(req, res, next) {
     try {
       const { phone } = req.body;

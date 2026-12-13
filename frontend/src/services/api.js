@@ -834,6 +834,10 @@ const ApiService = {
     return await request('/admin/dashboard');
   },
 
+  async getWhatsAppStatus() {
+    return await request('/admin/whatsapp-status', { silent: true }).catch(() => ({ success: false, data: null }));
+  },
+
   // Admin CRUD operations //
   async getAdminUsers() {
     return await request('/admin/users');
