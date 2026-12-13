@@ -49,7 +49,8 @@ const NotificationController = {
       }
 
       // Check authorization
-      const isAuthorized = notification.recipientId === 'ALL' || notification.recipientId === req.user.id;
+      const isGlobal = String(notification.recipientId || '').toUpperCase() === 'ALL';
+      const isAuthorized = isGlobal || notification.recipientId === req.user.id;
 
       if (!isAuthorized) {
         return res.status(403).json({ success: false, message: 'Unauthorized' });
@@ -58,7 +59,7 @@ const NotificationController = {
       let updated = notification;
       // Do NOT set isRead = true for global notifications, as they are shared across users.
       // The frontend tracks read state in localStorage for globals.
-      if (notification.recipientId !== 'ALL') {
+      if (!isGlobal) {
         updated = await StorageService.update('notifications', id, { isRead: true });
       }
 

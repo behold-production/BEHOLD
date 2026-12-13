@@ -122,6 +122,54 @@ export const sendLocalNotification = async (title, body, options = {}) => {
   return true;
 };
 
+export const getReadGlobalIds = (userId) => {
+  if (!userId || typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(`behold_read_globals_${userId}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+export const markGlobalNotificationRead = (userId, notifId) => {
+  if (!userId || !notifId || typeof window === 'undefined') return;
+  try {
+    const current = getReadGlobalIds(userId);
+    if (!current.includes(notifId)) {
+      const next = [...current, notifId].slice(-200);
+      localStorage.setItem(`behold_read_globals_${userId}`, JSON.stringify(next));
+    }
+  } catch {}
+};
+
+export const markAllGlobalNotificationsRead = (userId, notifIds = []) => {
+  if (!userId || typeof window === 'undefined') return;
+  try {
+    const current = getReadGlobalIds(userId);
+    const next = Array.from(new Set([...current, ...notifIds])).slice(-200);
+    localStorage.setItem(`behold_read_globals_${userId}`, JSON.stringify(next));
+  } catch {}
+};
+
+export const isNotificationUnread = (notification, userId) => {
+  if (!notification) return false;
+  const notifId = notification.id || notification._id;
+  const isGlobal = notification.recipientId === 'ALL' || notification.recipientId === 'all';
+  if (isGlobal) {
+    return !getReadGlobalIds(userId).includes(notifId);
+  }
+  return !notification.isRead;
+};
+
+export const dispatchNotificationsUpdated = (notifications = null) => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('behold_notifications_updated', { detail: notifications }));
+  } catch {}
+};
+
 // Tracks and fetches unread notifications from backend and fires local device & toast alerts
 export const syncAndNotifyLocal = async (userId, userRole) => {
   if (!userId || !userRole) return;
@@ -129,47 +177,34 @@ export const syncAndNotifyLocal = async (userId, userRole) => {
   try {
     const res = await ApiService.getNotifications();
     if (res.success && Array.isArray(res.data)) {
-      // Get list of already notified notification IDs from localStorage
+      // Get list of already popped notification IDs from localStorage
       let notifiedList = [];
       try {
         const stored = localStorage.getItem(`behold_notified_${userId}`);
         if (stored) notifiedList = JSON.parse(stored);
       } catch (e) {}
 
-      // Show alerts for all unread notifications that haven't been notified yet
-      // For global broadcasts (recipientId === 'ALL'), isRead on the server is not used
-      // because it would affect all users. We rely solely on localStorage for globals.
       const allNotifications = res.data;
       const newNotifications = allNotifications.filter(n => {
         const notifId = n.id || n._id;
-        if (notifiedList.includes(notifId)) return false; // Already shown to this user
-        const isGlobal = n.recipientId === 'ALL';
-        if (isGlobal) return true; // Show globals if not in localStorage
-        return !n.isRead; // Show direct notifications if unread
+        if (notifiedList.includes(notifId)) return false;
+        return isNotificationUnread(n, userId);
       });
 
       if (newNotifications.length > 0) {
-        // Trigger a notification for each new alert
+        // Trigger a notification for each new alert without prematurely marking it read in the inbox
         newNotifications.forEach(n => {
           const notifId = n.id || n._id;
-          const isGlobal = n.recipientId === 'ALL';
-
+          const roleUpper = userRole.toUpperCase();
           sendLocalNotification(n.title, n.message, {
             tag: notifId,
-            onClickUrl: userRole.toUpperCase() === 'ADMIN' || userRole.toUpperCase() === 'SUPER_ADMIN' || userRole.toUpperCase() === 'SUB_ADMIN'
-              ? '/admin' 
-              : userRole.toUpperCase() === 'PSYCHOLOGIST' || userRole.toUpperCase() === 'COUNSELLOR'
+            onClickUrl: roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN' || roleUpper === 'SUB_ADMIN'
+              ? '/admin'
+              : roleUpper === 'PSYCHOLOGIST' || roleUpper === 'COUNSELLOR'
                 ? '/counsellor'
-                : '/profile?tab=booked'
+                : '/profile?tab=appointments'
           });
           notifiedList.push(notifId);
-
-          // Only call markAsRead on the backend for direct (non-global) notifications
-          if (!isGlobal) {
-            ApiService.markNotificationRead(notifId).catch(err => {
-              console.error(`Failed to mark notification ${notifId} as read on backend:`, err);
-            });
-          }
         });
 
         // Save back to localStorage (keep max 200 items to avoid swelling)
@@ -178,6 +213,8 @@ export const syncAndNotifyLocal = async (userId, userRole) => {
         }
         localStorage.setItem(`behold_notified_${userId}`, JSON.stringify(notifiedList));
       }
+
+      dispatchNotificationsUpdated(allNotifications);
     }
   } catch (err) {
     console.error('Failed to sync local notifications:', err);

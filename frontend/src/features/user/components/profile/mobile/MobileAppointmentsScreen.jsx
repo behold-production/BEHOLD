@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Calendar, Clock, Video, FileText, Download, Star, XCircle, RefreshCw } from 'lucide-react';
 import { formatDateString } from '../../../../../utils/dateFormatter';
 
@@ -12,6 +13,7 @@ export default function MobileAppointmentsScreen({
   onSubmitFeedback,
   submittedFeedbackIds = new Set(),
 }) {
+  const navigate = useNavigate();
   const [activeSubTab, setActiveSubTab] = useState('upcoming'); // upcoming, completed, cancelled
   const [ratingModalSession, setRatingModalSession] = useState(null);
   const [detailModalSession, setDetailModalSession] = useState(null);
@@ -363,6 +365,18 @@ export default function MobileAppointmentsScreen({
             </div>
 
             <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const sid = detailModalSession.id || detailModalSession._id || detailModalSession.appointmentId;
+                  setDetailModalSession(null);
+                  if (sid) navigate(`/booking?reschedule=${sid}`);
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#0E7490]/30 bg-cyan-50/70 py-2.5 text-xs font-bold text-[#0E7490] cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Reschedule
+              </button>
               {downloadPDFReceiptForSession && (
                 <button
                   type="button"
@@ -370,7 +384,7 @@ export default function MobileAppointmentsScreen({
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-slate-700 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Receipt PDF
+                  Receipt
                 </button>
               )}
               <button

@@ -328,7 +328,9 @@ export function useBookingViewModel({ preselectedAdvisorId, clearPreselectedAdvi
           const sessionsRes = await ApiService.getSessions();
           if (sessionsRes.success && sessionsRes.data) {
             const actualSessionId = rescheduleId;
-            const foundSession = sessionsRes.data.find(s => s.id === actualSessionId || s.appointmentId === actualSessionId);
+            const foundSession = sessionsRes.data.find(
+              s => s.id === actualSessionId || s._id === actualSessionId || s.appointmentId === actualSessionId
+            );
             if (foundSession) {
               setRescheduleSession(foundSession);
               setBookingService(foundSession.service || 'counselling');
@@ -1618,7 +1620,7 @@ export function useBookingViewModel({ preselectedAdvisorId, clearPreselectedAdvi
 
     setIsSubmitting(true);
     try {
-      const apptId = rescheduleSession.appointmentId;
+      const apptId = rescheduleSession.appointmentId || rescheduleSession.id || rescheduleSession._id;
       const res = await ApiService.rescheduleAppointment(apptId, selectedDate, selectedTime);
       if (res.success) {
         toast.success(res.message || "Reschedule requested! Pending counsellor approval.");

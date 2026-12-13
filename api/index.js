@@ -3,7 +3,10 @@ const { connectDB } = require('../backend/src/config/db');
 
 module.exports = async (req, res) => {
   try {
-    await connectDB();
+    const reqUrl = req.url || '';
+    if (!reqUrl.includes('/health')) {
+      await connectDB();
+    }
     return app(req, res);
   } catch (err) {
     console.error('[Vercel Serverless Error]:', err);

@@ -90,7 +90,7 @@ function onRefreshed(token) {
   refreshSubscribers = [];
 }
 
-async function executeRequest(endpoint, options = {}) {
+async function executeRequest(endpoint, options = {}, retryCount = 0) {
   const token = safeStorage.getItem('behold_token');
   const headers = {
     'Content-Type': 'application/json',
@@ -105,7 +105,7 @@ async function executeRequest(endpoint, options = {}) {
   let response;
   // Delivery of a WhatsApp OTP is awaited server-side, so that one call may
   // legitimately outlast the default window; callers raise it via `timeoutMs`.
-  const { timeoutMs, ...fetchOptions } = options;
+  const { timeoutMs, silent: _silent, forceRefresh: _forceRefresh, ...fetchOptions } = options;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs || 15000);
   try {
@@ -125,6 +125,13 @@ async function executeRequest(endpoint, options = {}) {
     throw new Error(errorMsg, { cause: err });
   } finally {
     clearTimeout(timeoutId);
+  }
+
+  // Retry once on transient 502/504 gateway errors for idempotent GET requests (e.g., serverless cold starts)
+  const isIdempotentGet = !options.method || options.method === 'GET';
+  if (isIdempotentGet && (response.status === 502 || response.status === 504) && retryCount < 1 && !options.signal?.aborted) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return executeRequest(endpoint, options, retryCount + 1);
   }
 
   const text = await response.text();
@@ -258,7 +265,7 @@ async function executeRequest(endpoint, options = {}) {
       )
     ) {
       errorMsg = 'Database connection error. Please try again later.';
-    } else if (response.status === 502 || response.status === 504) {
+    } else if ((response.status === 502 || response.status === 504) && !data.message) {
       errorMsg = 'Server is temporarily unavailable. Please try again later.';
     }
 
@@ -572,7 +579,7 @@ const ApiService = {
         return this._counsellorsCache;
       }
       try {
-        const res = await request('/users/counsellors', { forceRefresh });
+        const res = await request('/users/counsellors', { forceRefresh, silent: true });
         if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
           this._counsellorsCache = res;
           this._counsellorsCacheTime = Date.now();
@@ -605,7 +612,7 @@ const ApiService = {
     }
 
     try {
-      const res = await request(`/users/counsellors${qs ? `?${qs}` : ''}`, { forceRefresh });
+      const res = await request(`/users/counsellors${qs ? `?${qs}` : ''}`, { forceRefresh, silent: true });
       if (res && res.success && !query.specialty && !query.mode && !query.search) {
         this._counsellorsCache = res;
         this._counsellorsCacheTime = Date.now();
@@ -625,7 +632,7 @@ const ApiService = {
   async getCounsellorDetails(id) {
     if (!id) return { success: false, message: 'Invalid specialist ID' };
     try {
-      const res = await request(`/users/counsellors/${id}`);
+      const res = await request(`/users/counsellors/${id}`, { silent: true });
       if (res && res.success && res.data) {
         return res;
       }
@@ -709,11 +716,11 @@ const ApiService = {
   },
 
   async getAppointments() {
-    return await request('/appointments');
+    return await request('/appointments', { silent: true }).catch(() => ({ success: true, data: [] }));
   },
 
   async getBookingConfirmation(id) {
-    return await request(`/booking-confirmation/${id}`);
+    return await request(`/booking-confirmation/${id}`, { silent: true });
   },
 
   async cancelAppointment(id, reason) {
@@ -766,11 +773,11 @@ const ApiService = {
 
   // Sessions //
   async getSessions() {
-    return await request('/sessions');
+    return await request('/sessions', { silent: true }).catch(() => ({ success: true, data: [] }));
   },
 
   async getSession(id) {
-    return await request(`/sessions/${id}`);
+    return await request(`/sessions/${id}`, { silent: true }).catch(() => ({ success: false, data: null }));
   },
 
   async updateSession(id, data) {
@@ -802,13 +809,15 @@ const ApiService = {
 
   async markNotificationRead(id) {
     return await request(`/notifications/${id}/read`, {
-      method: 'PUT'
+      method: 'PUT',
+      silent: true
     });
   },
 
   async markAllNotificationsRead() {
     return await request('/notifications/read-all', {
-      method: 'PUT'
+      method: 'PUT',
+      silent: true
     });
   },
 

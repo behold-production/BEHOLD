@@ -2,11 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Bell, MapPin, Search, ChevronRight, 
-  Sparkles, HeartHandshake, Users, Smile, ShieldAlert, ArrowRight, Video, User
+  Sparkles, HeartHandshake, Users, Smile, ShieldAlert, ArrowRight, Video, User, X
 } from 'lucide-react';
 import ApiService from '../../../../../services/api';
 import { formatDateString } from '../../../../../utils/dateFormatter';
 import { DEFAULT_FALLBACK_COUNSELLORS } from '../../../../../utils/fallbackSpecialists';
+import { useAuth } from '../../../../../context/AuthContext';
+import { isNotificationUnread } from '../../../../../services/notificationHelper';
+import NotificationCenterModal from '../../../../../components/common/NotificationCenterModal';
 import MobileTherapistCard from './MobileTherapistCard';
 import MobileLocationModal from './MobileLocationModal';
 
@@ -60,6 +63,8 @@ export default function MobileHomeScreen({
   onOpenFindDoctor,
 }) {
   const navigate = useNavigate();
+  const { user } = useAuth() || {};
+  const userId = user?.id || user?._id;
   const [selectedLocation, setSelectedLocation] = useState(() => {
     try {
       return localStorage.getItem('behold_selected_location') || 'Kochi, Kerala';
@@ -68,6 +73,9 @@ export default function MobileHomeScreen({
     }
   });
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [liveNextSession, setLiveNextSession] = useState(null);
   const [selectedSpecialty, setSelectedSpecialty] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   
@@ -132,6 +140,53 @@ export default function MobileHomeScreen({
       window.removeEventListener('behold_favorites_changed', handleFavoritesSync);
     };
   }, []);
+
+  useEffect(() => {
+    if (!userId) {
+      setUnreadCount(0);
+      setLiveNextSession(null);
+      return;
+    }
+
+    let isMounted = true;
+    const syncNotificationsBadge = (list) => {
+      if (!isMounted || !Array.isArray(list)) return;
+      setUnreadCount(list.filter((n) => isNotificationUnread(n, userId)).length);
+    };
+
+    ApiService.getNotifications().then((res) => {
+      if (res?.success && Array.isArray(res.data)) {
+        syncNotificationsBadge(res.data);
+      }
+    }).catch(() => {});
+
+    if (!nextSession) {
+      ApiService.getSessions().then((res) => {
+        if (!isMounted || !res?.success || !Array.isArray(res.data)) return;
+        const upcoming = res.data.find((s) => {
+          const st = String(s.status || '').toUpperCase();
+          return st !== 'CANCELLED' && st !== 'COMPLETED' && st !== 'REFUNDED';
+        });
+        if (upcoming) setLiveNextSession(upcoming);
+      }).catch(() => {});
+    }
+
+    const handleNotifsUpdated = (e) => {
+      if (Array.isArray(e?.detail)) {
+        syncNotificationsBadge(e.detail);
+      } else {
+        ApiService.getNotifications().then((res) => {
+          if (res?.success && Array.isArray(res.data)) syncNotificationsBadge(res.data);
+        }).catch(() => {});
+      }
+    };
+
+    window.addEventListener('behold_notifications_updated', handleNotifsUpdated);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('behold_notifications_updated', handleNotifsUpdated);
+    };
+  }, [userId, nextSession]);
 
   const handleSelectLocation = (loc) => {
     setSelectedLocation(loc);
@@ -259,12 +314,16 @@ export default function MobileHomeScreen({
         {/* Notification Button */}
         <button
           type="button"
-          onClick={onEnableNotifications}
-          className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white border border-slate-200 shadow-xs text-slate-700 active:scale-95 transition-transform"
+          onClick={() => setIsNotifOpen(true)}
+          className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white border border-slate-200 shadow-xs text-slate-700 active:scale-95 transition-transform cursor-pointer"
           aria-label="Notifications"
         >
           <Bell className="h-5 w-5" />
-          <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -277,46 +336,59 @@ export default function MobileHomeScreen({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search psychologists, focus..."
-            className="w-full rounded-2xl bg-white border border-slate-200/90 pl-10 pr-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 shadow-xs focus:border-[#0E7490] focus:outline-hidden"
+            className="w-full rounded-2xl bg-white border border-slate-200/90 pl-10 pr-9 py-2.5 text-xs text-slate-800 placeholder-slate-400 shadow-xs focus:border-[#0E7490] focus:outline-hidden"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 cursor-pointer border-none"
+              aria-label="Clear search"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Next Upcoming Appointment Spotlight (if present) */}
-      {nextSession && (
+      {(nextSession || liveNextSession) && (() => {
+        const spotlight = nextSession || liveNextSession;
+        return (
         <div className="mt-5 rounded-2xl bg-gradient-to-br from-[#0E7490] to-[#083344] p-4 text-white shadow-md relative overflow-hidden">
           <div className="flex items-center justify-between mb-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase backdrop-blur-xs">
               Next Session
             </span>
             <span className="text-[11px] text-cyan-200 font-medium">
-              {formatDateString(nextSession.date || nextSession.slotDate)}
+              {formatDateString(spotlight.date || spotlight.slotDate)}
             </span>
           </div>
 
           <div className="flex items-center gap-3 mt-2">
             <div className="h-11 w-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white font-bold text-lg">
-              {(nextSession.counsellorName || nextSession.therapistName || 'P').charAt(0)}
+              {(spotlight.counsellorName || spotlight.therapistName || 'P').charAt(0)}
             </div>
             <div className="min-w-0 flex-1">
               <h4 className="font-bold text-sm truncate">
-                {nextSession.counsellorName || nextSession.therapistName || 'Clinical Consultation'}
+                {spotlight.counsellorName || spotlight.therapistName || 'Clinical Consultation'}
               </h4>
               <p className="text-xs text-cyan-100 flex items-center gap-1">
                 <Video className="h-3 w-3" />
-                {nextSession.time || nextSession.slotTime || 'Scheduled Time'} • {nextSession.sessionType || 'Online Video'}
+                {spotlight.time || spotlight.slotTime || 'Scheduled Time'} • {spotlight.sessionType || 'Online Video'}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => onNavigateTab(1)}
-              className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#0E7490] shadow-xs active:scale-95"
+              onClick={() => onNavigateTab?.(1)}
+              className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#0E7490] shadow-xs active:scale-95 cursor-pointer border-none"
             >
               View
             </button>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Specializations Carousel */}
       <div className="mt-5">
@@ -453,6 +525,11 @@ export default function MobileHomeScreen({
         onClose={() => setIsLocationModalOpen(false)}
         selectedLocation={selectedLocation}
         onSelectLocation={handleSelectLocation}
+      />
+
+      <NotificationCenterModal
+        isOpen={isNotifOpen}
+        onClose={() => setIsNotifOpen(false)}
       />
     </div>
   );

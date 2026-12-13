@@ -3,15 +3,21 @@ import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom'; //
 import { useAuth } from '../../context/AuthContext';
 import LogoutConfirmModal from './LogoutConfirmModal';
+import NotificationCenterModal from './NotificationCenterModal';
 import BrandIcon from './BrandIcon';
 import { useScrollLock } from '../../utils/scrollLock';
-import { Menu, X, User, Phone } from 'lucide-react';
+import ApiService from '../../services/api';
+import { isNotificationUnread } from '../../services/notificationHelper';
+import { Menu, X, User, Phone, Bell } from 'lucide-react';
 
 export default function Navbar({ navigateToSection, currentView, onOpenAuth, onOpenBooking, siteName, siteSettings }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
-  const { user, logout } = useAuth(); //
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const { user, logout } = useAuth() || {}; //
+  const userId = user?.id || user?._id;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -50,6 +56,34 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
     handleScrollSection();
     return () => window.removeEventListener('scroll', handleScrollSection); //
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!userId) {
+      setUnreadCount(0);
+      return;
+    }
+    let isMounted = true;
+    const updateBadge = (list) => {
+      if (!isMounted || !Array.isArray(list)) return;
+      setUnreadCount(list.filter((n) => isNotificationUnread(n, userId)).length);
+    };
+    ApiService.getNotifications().then((res) => {
+      if (res?.success && Array.isArray(res.data)) updateBadge(res.data);
+    }).catch(() => {});
+    const onNotifSync = (e) => {
+      if (Array.isArray(e?.detail)) updateBadge(e.detail);
+      else {
+        ApiService.getNotifications().then((res) => {
+          if (res?.success && Array.isArray(res.data)) updateBadge(res.data);
+        }).catch(() => {});
+      }
+    };
+    window.addEventListener('behold_notifications_updated', onNotifSync);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('behold_notifications_updated', onNotifSync);
+    };
+  }, [userId]);
 
   const goTo = (section) => {
     setMobileMenuOpen(false);
@@ -285,8 +319,23 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
                 </button>
 
                 {user ? (
-                  <button
-                    onClick={handleProfileClick}
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsNotifOpen(true)}
+                      aria-label="Notifications"
+                      title="Notifications"
+                      className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e6dfd0]/80 bg-white/90 text-[#0e1111] shadow-xs transition-all hover:bg-white cursor-pointer"
+                    >
+                      <Bell className="h-4 w-4 text-[#0E7490]" />
+                      {unreadCount > 0 && (
+                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                          {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      onClick={handleProfileClick}
                     title={`Logged in as ${user.name || user.email}`}
                     aria-label="User Profile"
                     data-nav-profile=""
@@ -303,7 +352,8 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
                       <span className="text-xs font-semibold text-[#0e1111] truncate max-w-[120px]">{user.name || 'Account'}</span>
                       {user.email && <span className="text-[10px] text-[#55605f] font-medium truncate max-w-[130px]">{user.email}</span>}
                     </div>
-                  </button>
+                    </button>
+                  </>
                 ) : (
                   <button
                     onClick={() => onOpenAuth?.()}
@@ -318,8 +368,23 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
               {/* Mobile Right Controls: User Profile Avatar / Sign In */}
               <div className="flex items-center gap-2 lg:hidden">
                 {user ? (
-                  <button
-                    onClick={handleProfileClick}
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsNotifOpen(true)}
+                      aria-label="Notifications"
+                      title="Notifications"
+                      className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e6dfd0]/80 bg-white/90 text-[#0e1111] shadow-xs transition-all hover:bg-white cursor-pointer"
+                    >
+                      <Bell className="h-4 w-4 text-[#0E7490]" />
+                      {unreadCount > 0 && (
+                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                          {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      onClick={handleProfileClick}
                     title={`Logged in as ${user.name || user.email}`}
                     aria-label="User Profile"
                     className="flex items-center gap-1.5 p-0.5 rounded-md transition-all cursor-pointer border bg-white/90 hover:bg-white text-[#0e1111] border-[#e6dfd0]/80 shadow-xs active:scale-95"
@@ -332,6 +397,7 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
                       )}
                     </div>
                   </button>
+                  </>
                 ) : (
                   <button
                     onClick={() => onOpenAuth?.()}
@@ -444,6 +510,12 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
         isOpen={isLogoutOpen}
         onClose={() => setIsLogoutOpen(false)}
         onConfirm={() => { logout(); setIsLogoutOpen(false); }}
+      />
+
+      {/* In-App Notification Center */}
+      <NotificationCenterModal
+        isOpen={isNotifOpen}
+        onClose={() => setIsNotifOpen(false)}
       />
     </>
   );
