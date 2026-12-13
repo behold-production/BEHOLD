@@ -101,25 +101,30 @@ export default function MobileTherapistCard({
             )}
           </div>
 
-          {/* Bottom Row: Favorite Heart + Book Now button */}
-          <div className="mt-3 flex items-center justify-between pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={onToggleFavorite}
-              className={`flex h-8 w-8 items-center justify-center rounded-xl transition-colors cursor-pointer ${
-                isFavorite
-                  ? 'text-rose-500 bg-rose-50'
-                  : 'text-slate-400 hover:text-slate-600 bg-slate-50'
-              }`}
-              aria-label="Add to favorites"
-            >
-              <Heart className={`h-4 w-4 ${isFavorite ? 'fill-rose-500' : ''}`} />
-            </button>
+          {/* Bottom Row: Favorite Heart + Availability + Book Now button */}
+          <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-slate-100 gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={onToggleFavorite}
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                  isFavorite
+                    ? 'text-rose-500 bg-rose-50'
+                    : 'text-slate-400 hover:text-slate-600 bg-slate-50'
+                }`}
+                aria-label="Add to favorites"
+              >
+                <Heart className={`h-4 w-4 ${isFavorite ? 'fill-rose-500' : ''}`} />
+              </button>
+              <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/70 rounded-lg px-2 py-0.5 truncate">
+                {therapist?.nextAvailable || 'Available Today'}
+              </span>
+            </div>
 
             <button
               type="button"
               onClick={onBookTap}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E7490] px-4 py-1.5 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#0B5C73] active:scale-95 cursor-pointer border-none"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0E7490] px-4 py-1.5 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#0B5C73] active:scale-95 cursor-pointer border-none"
             >
               <Video className="h-3.5 w-3.5" />
               Book Now

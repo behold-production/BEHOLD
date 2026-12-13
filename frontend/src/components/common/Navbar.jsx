@@ -325,7 +325,7 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
                       onClick={() => setIsNotifOpen(true)}
                       aria-label="Notifications"
                       title="Notifications"
-                      className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e6dfd0]/80 bg-white/90 text-[#0e1111] shadow-xs transition-all hover:bg-white cursor-pointer"
+                      className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e6dfd0]/80 bg-white/90 text-[#0e1111] shadow-xs transition-all hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0e7490] focus-visible:ring-offset-2"
                     >
                       <Bell className="h-4 w-4 text-[#0E7490]" />
                       {unreadCount > 0 && (
@@ -374,7 +374,7 @@ export default function Navbar({ navigateToSection, currentView, onOpenAuth, onO
                       onClick={() => setIsNotifOpen(true)}
                       aria-label="Notifications"
                       title="Notifications"
-                      className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e6dfd0]/80 bg-white/90 text-[#0e1111] shadow-xs transition-all hover:bg-white cursor-pointer"
+                      className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e6dfd0]/80 bg-white/90 text-[#0e1111] shadow-xs transition-all hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0e7490] focus-visible:ring-offset-2"
                     >
                       <Bell className="h-4 w-4 text-[#0E7490]" />
                       {unreadCount > 0 && (

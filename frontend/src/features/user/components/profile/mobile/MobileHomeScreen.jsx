@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
-  Bell, MapPin, Search, ChevronRight, 
+  Bell, MapPin, Search, ChevronRight, Calendar, FileText,
   Sparkles, HeartHandshake, Users, Smile, ShieldAlert, ArrowRight, Video, User, X
 } from 'lucide-react';
 import ApiService from '../../../../../services/api';
@@ -349,6 +349,53 @@ export default function MobileHomeScreen({
             </button>
           )}
         </div>
+      </div>
+
+      {/* Quick Actions Strip */}
+      <div className="mt-3.5 grid grid-cols-4 gap-2">
+        <button
+          type="button"
+          onClick={() => onOpenBooking?.()}
+          className="flex flex-col items-center gap-1 rounded-2xl bg-white border border-slate-200/80 py-2.5 px-1 shadow-2xs active:scale-95 transition-transform cursor-pointer"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-50 text-[#0E7490]">
+            <Video className="h-4 w-4" />
+          </span>
+          <span className="text-[11px] font-semibold text-slate-700">Book</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.(1)}
+          className="flex flex-col items-center gap-1 rounded-2xl bg-white border border-slate-200/80 py-2.5 px-1 shadow-2xs active:scale-95 transition-transform cursor-pointer"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-[#0E7490]">
+            <Calendar className="h-4 w-4" />
+          </span>
+          <span className="text-[11px] font-semibold text-slate-700">Sessions</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsNotifOpen(true)}
+          className="relative flex flex-col items-center gap-1 rounded-2xl bg-white border border-slate-200/80 py-2.5 px-1 shadow-2xs active:scale-95 transition-transform cursor-pointer"
+        >
+          <span className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+            <Bell className="h-4 w-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+            )}
+          </span>
+          <span className="text-[11px] font-semibold text-slate-700">Inbox</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.(2)}
+          className="flex flex-col items-center gap-1 rounded-2xl bg-white border border-slate-200/80 py-2.5 px-1 shadow-2xs active:scale-95 transition-transform cursor-pointer"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <FileText className="h-4 w-4" />
+          </span>
+          <span className="text-[11px] font-semibold text-slate-700">Records</span>
+        </button>
       </div>
 
       {/* Next Upcoming Appointment Spotlight (if present) */}

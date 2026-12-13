@@ -128,7 +128,13 @@ export default function MobileAppointmentsScreen({
             return (
               <div
                 key={sid}
-                className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_4px_16px_rgba(17,24,39,0.03)]"
+                className={`rounded-2xl border border-slate-200/90 border-l-4 bg-white p-4 shadow-[0_4px_16px_rgba(17,24,39,0.03)] ${
+                  activeSubTab === 'upcoming'
+                    ? 'border-l-[#0E7490]'
+                    : activeSubTab === 'completed'
+                      ? 'border-l-emerald-500'
+                      : 'border-l-rose-400'
+                }`}
               >
                 <div className="flex items-start gap-3.5">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-50 font-bold text-lg text-[#0E7490] border border-cyan-100">
@@ -172,14 +178,23 @@ export default function MobileAppointmentsScreen({
                       {activeSubTab === 'upcoming' && (
                         <>
                           {session.meetLink ? (
-                            <a
-                              href={session.meetLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="flex-1 rounded-xl bg-[#0E7490] py-2 text-center text-xs font-bold text-white shadow-xs active:scale-95"
-                            >
-                              Join Session
-                            </a>
+                            <>
+                              <a
+                                href={session.meetLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex-1 rounded-xl bg-[#0E7490] py-2 text-center text-xs font-bold text-white shadow-xs active:scale-95 no-underline"
+                              >
+                                Join Call
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => setDetailModalSession(session)}
+                                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 active:scale-95 cursor-pointer"
+                              >
+                                Details
+                              </button>
+                            </>
                           ) : (
                             <button
                               type="button"
