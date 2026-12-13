@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Camera, Edit3, User, Bell, FileText, 
-  PhoneCall, LogOut, ChevronRight, CheckCircle2 
+  PhoneCall, LogOut, ChevronRight, CheckCircle2, Inbox 
 } from 'lucide-react';
 import { useAuth } from '../../../../../context/AuthContext';
+import ApiService from '../../../../../services/api';
+import { isNotificationUnread } from '../../../../../services/notificationHelper';
 import LogoutConfirmModal from '../../../../../components/common/LogoutConfirmModal';
+import NotificationCenterModal from '../../../../../components/common/NotificationCenterModal';
 import MobileEditProfileModal from './MobileEditProfileModal';
 
 export default function MobileProfileScreen({
@@ -18,10 +21,41 @@ export default function MobileProfileScreen({
   handleEnableNotifications,
   onNavigateTab,
 }) {
-  const { user, logout } = useAuth();
+  const { user, logout } = useAuth() || {};
+  const userId = user?.id || user?._id;
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [showHelplineModal, setShowHelplineModal] = useState(false);
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!userId) {
+      setUnreadCount(0);
+      return;
+    }
+    let mounted = true;
+    const syncUnread = async (preloaded = null) => {
+      try {
+        let list = preloaded;
+        if (!Array.isArray(list)) {
+          const res = await ApiService.getNotifications();
+          list = res?.success && Array.isArray(res.data) ? res.data : [];
+        }
+        if (!mounted) return;
+        setUnreadCount(list.filter((n) => isNotificationUnread(n, userId)).length);
+      } catch {
+        // Silent background count sync
+      }
+    };
+    syncUnread();
+    const handleEvent = (e) => syncUnread(Array.isArray(e?.detail) ? e.detail : null);
+    window.addEventListener('behold_notifications_updated', handleEvent);
+    return () => {
+      mounted = false;
+      window.removeEventListener('behold_notifications_updated', handleEvent);
+    };
+  }, [userId]);
 
   const initial = (formData.name || profile.name || user?.name || 'U').charAt(0).toUpperCase();
 
@@ -174,6 +208,32 @@ export default function MobileProfileScreen({
 
         <button
           type="button"
+          onClick={() => setIsNotifOpen(true)}
+          className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs text-left active:scale-[0.99] transition-transform"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-[#0E7490]">
+              <Inbox className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="text-xs font-bold text-slate-800 block">Notification Inbox</span>
+              <span className="text-[11px] text-slate-400 block">
+                {unreadCount > 0 ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'View all booking & care alerts'}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {unreadCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+          </div>
+        </button>
+
+        <button
+          type="button"
           onClick={handleEnableNotifications}
           className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs text-left active:scale-[0.99] transition-transform"
         >
@@ -290,6 +350,10 @@ export default function MobileProfileScreen({
           setIsLogoutOpen(false);
           logout();
         }}
+      />
+      <NotificationCenterModal
+        isOpen={isNotifOpen}
+        onClose={() => setIsNotifOpen(false)}
       />
     </div>
   );

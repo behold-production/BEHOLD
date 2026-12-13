@@ -99,7 +99,10 @@ export default function UserProfile({ onOpenBooking }) {
     await downloadCertPDF(session, profile, user);
   };
 
-  const nextSession = bookedSessions[0];
+  const nextSession = bookedSessions.find((s) => {
+    const st = String(s?.status || '').toLowerCase();
+    return st !== 'completed' && st !== 'cancelled' && st !== 'refunded';
+  }) || null;
 
   return (
     <div className="pt-0 md:pt-24 lg:pt-32 pb-0 md:pb-24 lg:pb-12 min-h-screen bg-transparent text-[#0e1111] font-sans text-left relative overflow-x-clip md:overflow-visible">
