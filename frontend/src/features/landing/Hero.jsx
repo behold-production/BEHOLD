@@ -184,7 +184,7 @@ export default function Hero({ siteSettings, navigateToSection, onOpenBooking, s
               <button
                 type="button"
                 onClick={handleBookClick}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0E7490] px-6 py-2.5 text-[13px] font-semibold text-white shadow-xs transition-colors duration-200 hover:bg-[#0B5C73] active:scale-[0.99] cursor-pointer border-none"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0E7490] px-6 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#0B5C73] active:scale-[0.99] cursor-pointer border-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7490] focus-visible:ring-offset-2"
               >
                 {buttonText}
                 <ArrowUpRight className="h-4 w-4" />
@@ -193,7 +193,7 @@ export default function Hero({ siteSettings, navigateToSection, onOpenBooking, s
               <button
                 type="button"
                 onClick={handleAccountClick}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D8D2C3] bg-white/85 px-5 py-2.5 text-[13px] font-semibold text-[#0E1111] backdrop-blur-sm transition-all duration-200 hover:border-[#0E7490]/45 hover:text-[#0B5C73] active:scale-[0.99] cursor-pointer sm:px-6"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D8D2C3] bg-white/90 px-5 py-2.5 text-[13px] font-semibold text-[#0E1111] backdrop-blur-sm transition-all duration-200 hover:border-[#0E7490]/45 hover:text-[#0B5C73] active:scale-[0.99] cursor-pointer sm:px-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7490] focus-visible:ring-offset-2"
               >
                 <UserRound className="h-4 w-4 text-[#0E7490]" />
                 {user ? 'My Account' : 'Login / Register'}

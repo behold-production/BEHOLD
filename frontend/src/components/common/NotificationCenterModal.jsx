@@ -43,6 +43,7 @@ export default function NotificationCenterModal({ isOpen, onClose }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [permission, setPermission] = useState(() => getNotificationPermission());
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'unread'
 
   const userId = user?.id || user?._id;
 
@@ -197,9 +198,9 @@ export default function NotificationCenterModal({ isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Browser / Device Alert Status Bar */}
-        <div className="px-5 py-3 bg-[#F8FAFC] border-b border-slate-100 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Browser / Device Alert Status Bar + All/Unread Filter */}
+        <div className="px-5 py-2.5 bg-[#F8FAFC] border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
             {permission === 'granted' ? (
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             ) : (
@@ -207,21 +208,49 @@ export default function NotificationCenterModal({ isOpen, onClose }) {
             )}
             <span className="text-xs font-medium text-slate-700 truncate">
               {permission === 'granted'
-                ? 'Device push alerts are active'
+                ? 'Device push alerts active'
                 : permission === 'denied'
-                  ? 'Push alerts blocked in browser settings'
-                  : 'Get instant reminders before your sessions'}
+                  ? 'Push blocked in browser settings'
+                  : 'Enable push reminders'}
             </span>
           </div>
-          {permission !== 'granted' && (
-            <button
-              type="button"
-              onClick={handleEnablePush}
-              className="shrink-0 rounded-xl bg-[#0E7490] hover:bg-[#0B5C73] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition-colors cursor-pointer border-none"
-            >
-              Enable Alerts
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {userId && (
+              <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setFilterMode('all')}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer border-none ${
+                    filterMode === 'all'
+                      ? 'bg-white text-[#0E7490] shadow-2xs'
+                      : 'bg-transparent text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterMode('unread')}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer border-none ${
+                    filterMode === 'unread'
+                      ? 'bg-white text-[#0E7490] shadow-2xs'
+                      : 'bg-transparent text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Unread ({unreadCount})
+                </button>
+              </div>
+            )}
+            {permission !== 'granted' && (
+              <button
+                type="button"
+                onClick={handleEnablePush}
+                className="shrink-0 rounded-xl bg-[#0E7490] hover:bg-[#0B5C73] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition-colors cursor-pointer border-none"
+              >
+                Enable
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Notification List */}
@@ -252,8 +281,37 @@ export default function NotificationCenterModal({ isOpen, onClose }) {
                 <div key={i} className="h-20 rounded-2xl bg-slate-100" />
               ))}
             </div>
-          ) : notifications.length > 0 ? (
-            notifications.map((notif) => {
+          ) : (() => {
+            const visibleNotifications = filterMode === 'unread'
+              ? notifications.filter((n) => isNotificationUnread(n, userId))
+              : notifications;
+            if (visibleNotifications.length === 0) {
+              return (
+                <div className="py-10 text-center px-4">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 mb-3">
+                    <Bell className="h-6 w-6" />
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {filterMode === 'unread' ? 'All caught up!' : 'No notifications yet'}
+                  </h4>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {filterMode === 'unread'
+                      ? 'You have no unread notifications right now.'
+                      : 'Session updates and reminders will appear here.'}
+                  </p>
+                  {filterMode === 'unread' && notifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('all')}
+                      className="mt-3 text-xs font-bold text-[#0E7490] hover:underline bg-transparent border-none cursor-pointer"
+                    >
+                      View all notifications
+                    </button>
+                  )}
+                </div>
+              );
+            }
+            return visibleNotifications.map((notif) => {
               const nid = notif.id || notif._id;
               const unread = isNotificationUnread(notif, userId);
               const isGlobal = notif.recipientId === 'ALL' || notif.recipientId === 'all';
@@ -294,16 +352,8 @@ export default function NotificationCenterModal({ isOpen, onClose }) {
                   </div>
                 </button>
               );
-            })
-          ) : (
-            <div className="py-12 text-center px-4">
-              <Bell className="mx-auto h-9 w-9 text-slate-300 mb-2" />
-              <h4 className="text-sm font-bold text-slate-800">You&apos;re all caught up</h4>
-              <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-                Booking confirmations, session reminders, and specialist updates will appear here.
-              </p>
-            </div>
-          )}
+            });
+          })()}
         </div>
       </div>
     </div>,

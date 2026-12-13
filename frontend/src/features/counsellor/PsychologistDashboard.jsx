@@ -1,17 +1,19 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
- User, ShieldAlert, Award, Globe, Edit, LogOut,
+ User, ShieldAlert, Award, Globe, Edit, LogOut, Bell,
  X, Mail, Shield, Menu, Eye, EyeOff, MapPin, Navigation,
  KeyRound, ArrowLeft, RefreshCw, CheckCircle2, Lock, ShieldCheck
 } from 'lucide-react';
 import {
  getNotificationPermission,
  requestNotificationPermission,
- sendLocalNotification
+ sendLocalNotification,
+ isNotificationUnread
 } from '../../services/notificationHelper';
 import { useAuth } from '../../context/AuthContext';
 import { useCustomDialog } from '../../context/CustomDialogContext';
 import LogoutConfirmModal from '../../components/common/LogoutConfirmModal';
+import NotificationCenterModal from '../../components/common/NotificationCenterModal';
 import BrandIcon from '../../components/common/BrandIcon';
 import ApiService from '../../services/api';
 import OtpPinInput from '../../components/common/OtpPinInput';
@@ -41,6 +43,37 @@ export default function PsychologistDashboard({ setView: _setView }) {
  const [currentSection, setCurrentSection] = useState('overview'); // overview, profile, availability, bookings
  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
  const [isProfileDrawerOpen, setIsProfileDrawerOpen] = useState(false);
+ const [isNotifOpen, setIsNotifOpen] = useState(false);
+ const [unreadCount, setUnreadCount] = useState(0);
+
+ useEffect(() => {
+   const userId = user?.id || user?._id;
+   if (!userId) {
+     setUnreadCount(0);
+     return;
+   }
+   let mounted = true;
+   const syncUnread = async (preloaded = null) => {
+     try {
+       let list = preloaded;
+       if (!Array.isArray(list)) {
+         const res = await ApiService.getNotifications();
+         list = res?.success && Array.isArray(res.data) ? res.data : [];
+       }
+       if (!mounted) return;
+       setUnreadCount(list.filter((n) => isNotificationUnread(n, userId)).length);
+     } catch {
+       // Silent background count sync
+     }
+   };
+   syncUnread();
+   const handleEvent = (e) => syncUnread(Array.isArray(e?.detail) ? e.detail : null);
+   window.addEventListener('behold_notifications_updated', handleEvent);
+   return () => {
+     mounted = false;
+     window.removeEventListener('behold_notifications_updated', handleEvent);
+   };
+ }, [user]);
  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
  const [permissionState, setPermissionState] = useState(getNotificationPermission());
 
@@ -2405,7 +2438,22 @@ reportRegError("Please enter a valid email address.");
  </div>
  </div>
 
- {/* Profile Icon / Trigger */}
+ {/* Notification & Profile Triggers */}
+ <div className="flex items-center gap-2 shrink-0">
+ <button
+ type="button"
+ onClick={() => setIsNotifOpen(true)}
+ className="relative w-8 h-8 rounded-[10px] bg-zinc-950 border border-zinc-850 text-zinc-400 hover:text-white hover:border-brand/30 flex items-center justify-center shadow-sm cursor-pointer active:scale-95 transition-all"
+ title="Notifications"
+ aria-label="Notifications"
+ >
+ <Bell className="w-4 h-4 text-brand" />
+ {unreadCount > 0 && (
+   <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
+     {unreadCount > 9 ? '9+' : unreadCount}
+   </span>
+ )}
+ </button>
  <button
  type="button"
  onClick={() => setIsProfileDrawerOpen(true)}
@@ -2414,6 +2462,7 @@ reportRegError("Please enter a valid email address.");
  >
  <User className="w-4 h-4 text-brand" />
  </button>
+ </div>
  </div>
 
  <SidebarNav
@@ -2453,6 +2502,19 @@ reportRegError("Please enter a valid email address.");
  Rejected
  </span>
  )}
+ <button
+ type="button"
+ onClick={() => setIsNotifOpen(true)}
+ className="hidden lg:inline-flex items-center gap-1.5 rounded-full bg-zinc-950 border border-zinc-800 px-3 py-1 text-xs font-semibold text-zinc-200 hover:border-brand/50 hover:text-white transition cursor-pointer"
+ >
+ <Bell className="w-3.5 h-3.5 text-brand" />
+ <span>Alerts</span>
+ {unreadCount > 0 && (
+   <span className="rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
+     {unreadCount > 99 ? '99+' : unreadCount}
+   </span>
+ )}
+ </button>
  </h1>
  </div>
  <p className="text-sm text-zinc-500 font-medium">
@@ -2763,6 +2825,10 @@ reportRegError("Please enter a valid email address.");
  }}
  onCancel={() => setIsLogoutConfirmOpen(false)}
  theme="dark"
+ />
+ <NotificationCenterModal
+ isOpen={isNotifOpen}
+ onClose={() => setIsNotifOpen(false)}
  />
 
  </div>

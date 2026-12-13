@@ -21,7 +21,7 @@ import ReviewsTab from './admin-dashboard/tabs/ReviewsTab';
 import { getInitials } from './admin-dashboard/utils';
 
 import {
- Eye, EyeOff, X, Mail, Shield, Loader2, Brain, Lock
+ Eye, EyeOff, X, Mail, Shield, Loader2, Brain, Lock, Bell
 } from 'lucide-react';
 import html2canvas from 'html2canvas-pro';
 import jsPDF from 'jspdf';
@@ -29,11 +29,13 @@ import { useCustomDialog } from '../../context/CustomDialogContext';
 import { formatDateString, formatTimeString } from '../../utils/dateFormatter';
 import { useAuth } from '../../context/AuthContext';
 import LogoutConfirmModal from '../../components/common/LogoutConfirmModal';
+import NotificationCenterModal from '../../components/common/NotificationCenterModal';
 import ApiService from '../../services/api';
 import {
  getNotificationPermission,
  requestNotificationPermission,
- sendLocalNotification
+ sendLocalNotification,
+ isNotificationUnread
 } from '../../services/notificationHelper';
 
 const PRIVILEGE_MODULES = [
@@ -1337,6 +1339,37 @@ const _handleAdminDetectLocation = () => {
 
   const [whatsappStatus, setWhatsappStatus] = useState(null);
   const [dismissWaBanner, setDismissWaBanner] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const userId = user?.id || user?._id;
+    if (!userId) {
+      setUnreadCount(0);
+      return;
+    }
+    let mounted = true;
+    const syncUnread = async (preloaded = null) => {
+      try {
+        let list = preloaded;
+        if (!Array.isArray(list)) {
+          const res = await ApiService.getNotifications();
+          list = res?.success && Array.isArray(res.data) ? res.data : [];
+        }
+        if (!mounted) return;
+        setUnreadCount(list.filter((n) => isNotificationUnread(n, userId)).length);
+      } catch {
+        // Silent background count sync
+      }
+    };
+    syncUnread();
+    const handleEvent = (e) => syncUnread(Array.isArray(e?.detail) ? e.detail : null);
+    window.addEventListener('behold_notifications_updated', handleEvent);
+    return () => {
+      mounted = false;
+      window.removeEventListener('behold_notifications_updated', handleEvent);
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -3347,6 +3380,21 @@ const _handleAdminDetectLocation = () => {
  <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden bg-zinc-955 z-10 lg:z-auto">
  <main className="flex-1 p-4 sm:p-5 md:p-8 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-800 hover:scrollbar-thumb-zinc-700 pb-24">
  <div className="max-w-7xl mx-auto space-y-6">
+ <div className="flex items-center justify-end">
+   <button
+     type="button"
+     onClick={() => setIsNotifOpen(true)}
+     className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-brand/50 hover:text-white transition cursor-pointer"
+   >
+     <Bell className="w-4 h-4 text-brand" />
+     <span>Notifications</span>
+     {unreadCount > 0 && (
+       <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+         {unreadCount > 99 ? '99+' : unreadCount}
+       </span>
+     )}
+   </button>
+ </div>
  {whatsappStatus && !whatsappStatus.connected && !dismissWaBanner && (
    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
      <div className="flex items-start sm:items-center gap-2.5">
@@ -4060,6 +4108,10 @@ const _handleAdminDetectLocation = () => {
  }}
  onCancel={() => setIsLogoutConfirmOpen(false)}
  theme="dark"
+ />
+ <NotificationCenterModal
+ isOpen={isNotifOpen}
+ onClose={() => setIsNotifOpen(false)}
  />
 
  </div>
