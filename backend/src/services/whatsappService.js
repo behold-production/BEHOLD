@@ -201,7 +201,25 @@ class WhatsAppService {
       const status = error.response?.status;
       const retryAfter = Number(errData.retry_after) || 0;
 
-      const isAccountProtection = status === 400 || status === 429 || retryAfter > 0 ||
+      const isSessionDisconnected = status === 401 || status === 403 ||
+        errMsg.includes('logged_out') || errMsg.includes('logged out') ||
+        errMsg.includes('not connected') || errMsg.includes('disconnected') ||
+        errMsg.includes('qr') || errMsg.includes('session');
+
+      if (isSessionDisconnected) {
+        console.error(
+          `[WhatsApp] ❌ Session disconnected/unauthorized (${status || 'err'}): ${errData.message || error.message}.\n` +
+          '  → Reconnect/scan QR code at https://www.wasenderapi.com for this session.'
+        );
+        return {
+          success: false,
+          sessionDisconnected: true,
+          provider: 'WASender',
+          error: errData.message ? errData : { message: error.message || 'WhatsApp session disconnected' }
+        };
+      }
+
+      const isAccountProtection = status === 429 || retryAfter > 0 ||
         errMsg.includes('5 second') || errMsg.includes('account protection') ||
         errMsg.includes('rate limit') || errMsg.includes('too many');
 
@@ -253,7 +271,21 @@ class WhatsAppService {
         const retryWaitSec = Number(retryErrData.retry_after) || 0;
         const retryStatus = retryErr.response?.status;
 
-        const isRetryAccountProtection = retryStatus === 400 || retryStatus === 429 || retryWaitSec > 0 ||
+        const isRetrySessionDisconnected = retryStatus === 401 || retryStatus === 403 ||
+          retryErrMsg.includes('logged_out') || retryErrMsg.includes('logged out') ||
+          retryErrMsg.includes('not connected') || retryErrMsg.includes('disconnected') ||
+          retryErrMsg.includes('qr') || retryErrMsg.includes('session');
+
+        if (isRetrySessionDisconnected) {
+          return {
+            success: false,
+            sessionDisconnected: true,
+            provider: 'WASender',
+            error: retryErrData.message ? retryErrData : { message: retryErr.message || 'WhatsApp session disconnected' }
+          };
+        }
+
+        const isRetryAccountProtection = retryStatus === 429 || retryWaitSec > 0 ||
           retryErrMsg.includes('5 second') || retryErrMsg.includes('account protection') ||
           retryErrMsg.includes('rate limit');
 

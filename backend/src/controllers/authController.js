@@ -886,12 +886,18 @@ const AuthController = {
             message: 'This number is not registered on WhatsApp. Please check the number or use a different sign-in option.'
           });
         }
+        if (waResult?.sessionDisconnected || waResult?.notConfigured) {
+          return res.status(503).json({
+            success: false,
+            delivered: false,
+            code: waResult?.notConfigured ? 'WHATSAPP_NOT_CONFIGURED' : 'WHATSAPP_SESSION_DISCONNECTED',
+            message: 'WhatsApp verification is temporarily unavailable. Please sign in with Google or Email, or try again shortly.'
+          });
+        }
         return res.status(502).json({
           success: false,
           delivered: false,
-          message: waResult?.notConfigured
-            ? 'The verification service is unavailable right now. Please try again in a moment.'
-            : 'We could not deliver the code to your WhatsApp just now. Please try again.'
+          message: 'We could not deliver the code to your WhatsApp just now. Please try again or sign in with Google/Email.'
         });
       }
 
